@@ -17,7 +17,7 @@ $build = Join-Path $repo 'build'
 $env:TOOLKIT_DIR       = $ToolkitDir
 $env:CMAKE_PREFIX_PATH = $QtCMakeDir
 
-if (-not (Test-Path (Join-Path $repo 'external/zstd/CMakeLists.txt'))) {
+if (-not (Test-Path (Join-Path $repo 'external/zstd/lib/zstd.h'))) {
     git -C $repo submodule update --init --recursive
     if ($LASTEXITCODE) { throw 'git submodule update failed' }
 }
