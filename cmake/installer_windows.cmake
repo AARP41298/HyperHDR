@@ -137,6 +137,22 @@ macro(InstallerWindows TARGET)
 		
 		if (WINDEPLOYQT_EXECUTABLE AND (NOT CMAKE_GITHUB_ACTION))
 			set(WINDEPLOYQT_PARAMS_RUNTIME --verbose 0 --no-compiler-runtime --no-opengl-sw --no-system-d3d-compiler)
+
+			# Newer windeployqt skips the qopensslbackend TLS plugin unless it can locate the OpenSSL DLLs.
+			# Without it Qt falls back to schannel, which has no DTLS support (needed by Philips Hue Entertainment).
+			if (OPENSSL_FOUND)
+				get_filename_component(OPENSSL_BASE_DIR "${OPENSSL_INCLUDE_DIR}" DIRECTORY)
+				find_file(OPENSSL_SSL_RUNTIME NAMES libssl-3-x64.dll libssl-1_1-x64.dll HINTS "${OPENSSL_BASE_DIR}" PATH_SUFFIXES bin NO_DEFAULT_PATH)
+				find_file(OPENSSL_CRYPTO_RUNTIME NAMES libcrypto-3-x64.dll libcrypto-1_1-x64.dll HINTS "${OPENSSL_BASE_DIR}" PATH_SUFFIXES bin NO_DEFAULT_PATH)
+				if (OPENSSL_SSL_RUNTIME AND OPENSSL_CRYPTO_RUNTIME)
+					# windeployqt appends /bin itself, so pass the OpenSSL root
+					get_filename_component(OPENSSL_RUNTIME_DIR "${OPENSSL_SSL_RUNTIME}" DIRECTORY)
+					get_filename_component(OPENSSL_RUNTIME_ROOT "${OPENSSL_RUNTIME_DIR}" DIRECTORY)
+					list(APPEND WINDEPLOYQT_PARAMS_RUNTIME --openssl-root "${OPENSSL_RUNTIME_ROOT}")
+					add_custom_command(TARGET ${TARGET} POST_BUILD COMMAND ${CMAKE_COMMAND} -E copy_if_different ${OPENSSL_SSL_RUNTIME} ${OPENSSL_CRYPTO_RUNTIME} $<TARGET_FILE_DIR:${TARGET}>)
+				endif()
+			endif()
+
 			message(STATUS "Found windeployqt: ${WINDEPLOYQT_EXECUTABLE} PATH_HINT:${My_Qt6Core_EXECUTABLE_DIR}${QT_BIN_DIR}")
 			add_custom_command(TARGET ${TARGET} POST_BUILD COMMAND ${WINDEPLOYQT_EXECUTABLE} ${WINDEPLOYQT_PARAMS_RUNTIME} "$<TARGET_FILE:${TARGET}>")
 			add_custom_command(TARGET ${TARGET} POST_BUILD COMMAND ${CMAKE_COMMAND} -E copy_if_different ${TurboJPEG_INSTALL_LIB} $<TARGET_FILE_DIR:${TARGET}>)
