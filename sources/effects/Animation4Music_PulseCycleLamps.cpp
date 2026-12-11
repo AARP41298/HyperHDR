@@ -61,7 +61,7 @@ bool Animation4Music_PulseCycleLamps::Play(HyperImage& /*painter*/)
 		return false;
 
 	_hue = _wheel.update(value);
-	_value = std::min(value, 255);
+	_value = _wheel.level();
 
 	return true;
 }
@@ -70,6 +70,15 @@ bool Animation4Music_PulseCycleLamps::Play(HyperImage& /*painter*/)
 bool Animation4Music_PulseCycleLamps::hasLedData(QVector<ColorRgb>& buffer)
 {
 	const int count = static_cast<int>(buffer.size());
+
+	// a colored cue beat: every lamp shows that color
+	uint8_t cueRed, cueGreen, cueBlue;
+	if (_wheel.cueColor(cueRed, cueGreen, cueBlue))
+	{
+		for (int i = 0; i < count; i++)
+			buffer[i] = ColorRgb(cueRed, cueGreen, cueBlue);
+		return true;
+	}
 
 	for (int i = 0; i < count; i++)
 	{

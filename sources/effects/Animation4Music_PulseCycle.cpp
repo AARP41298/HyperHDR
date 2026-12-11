@@ -71,7 +71,8 @@ bool Animation4Music_PulseCycle::getImage(Image<ColorRgb>& newImage)
 	const double hue = _wheel.update(value);
 
 	uint8_t red, green, blue;
-	ColorRgb::hsv2rgb((uint16_t)hue, 255, (uint8_t)std::min(value, 255), red, green, blue);
+	if (!_wheel.cueColor(red, green, blue))
+		ColorRgb::hsv2rgb((uint16_t)hue, 255, (uint8_t)_wheel.level(), red, green, blue);
 	newImage.fastBox(0, 0, newImage.width() - 1, newImage.height() - 1, red, green, blue);
 
 	return true;
