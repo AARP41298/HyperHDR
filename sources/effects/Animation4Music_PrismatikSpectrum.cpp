@@ -20,6 +20,19 @@ namespace
 	constexpr int    BEAT_BINS = SOUNDCAP_SPECTRUM_BINS / 2;	// 0..5.5 kHz: kicks, bass and vocals
 	constexpr double BEAT_PEAK_HALF_LIFE = 8.0;		// seconds
 	constexpr double BEAT_NOISE_FLOOR = 0.02;		// keeps near silence from being blown up to full level
+
+	// The spectrum needs a total gamma of about 3.5 to look like Prismatik. The user gamma of the
+	// instance (default 1.5) is applied afterwards and gammas multiply, so the effect adds the rest
+	// itself: the screen capture keeps its own gamma.
+	constexpr double TARGET_GAMMA = 3.5;
+	constexpr double USER_GAMMA = 1.5;
+	constexpr double EFFECT_GAMMA = TARGET_GAMMA / USER_GAMMA;
+
+	uint8_t applyGamma(uint8_t channel, int val)
+	{
+		const double linear = (channel / 255.0) * (static_cast<double>(val) / SPEC_HEIGHT);
+		return static_cast<uint8_t>(std::lround(255.0 * std::pow(linear, EFFECT_GAMMA)));
+	}
 }
 
 Animation4Music_PrismatikSpectrum::Animation4Music_PrismatikSpectrum() :
@@ -123,11 +136,11 @@ bool Animation4Music_PrismatikSpectrum::hasLedData(QVector<ColorRgb>& buffer)
 			if (_peaks[i] > 0 && val < _peaks[i] - 5)
 				val = static_cast<int>((val * SPEC_HEIGHT) / _peaks[i]);
 
-			// from black to the color of the wheel
+			// from black to the color of the wheel, with the gamma applied per channel at full precision
 			_colors[i] = ColorRgb(
-				static_cast<uint8_t>(maxRed * val / SPEC_HEIGHT),
-				static_cast<uint8_t>(maxGreen * val / SPEC_HEIGHT),
-				static_cast<uint8_t>(maxBlue * val / SPEC_HEIGHT));
+				applyGamma(maxRed, val),
+				applyGamma(maxGreen, val),
+				applyGamma(maxBlue, val));
 		}
 	}
 
