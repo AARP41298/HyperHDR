@@ -104,7 +104,6 @@ SystrayHandler::SystrayHandler(HyperHdrDaemon* hyperhdrDaemon, quint16 webPort, 
 	_haveSystray(false),
 	_webPort(webPort),
 	_rootFolder(rootFolder),
-	_selectedInstance(-1),
 	_keepMenuOpen(false)
 {
 	Q_INIT_RESOURCE(resources);
@@ -316,14 +315,12 @@ void SystrayHandler::createSystray()
 			{
 				std::unique_ptr<SystrayMenu> instanceItem = std::make_unique<SystrayMenu>();
 				instanceItem->label = instancesList[i + 1].toStdString();
-				instanceItem->checkGroup = key;
-				instanceItem->isChecked = (key == _selectedInstance);
+				instanceItem->isChecked = _selectedInstances.contains(key);
 				instanceItem->context = this;
-				instanceItem->callback = [](SystrayMenu* m) {
+				instanceItem->callback = [key](SystrayMenu* m) {
 					SystrayHandler* sh = qobject_cast<SystrayHandler*>(m->context);
-					sh->_selectedInstance = m->checkGroup;
 					if (sh != nullptr)
-						QUEUE_CALL_0(sh, selectInstance);
+						QUEUE_CALL_1(sh, toggleInstance, int, key);
 				};
 
 				std::swap(instances->submenu, instanceItem->next);
@@ -337,15 +334,27 @@ void SystrayHandler::createSystray()
 		std::swap(instances->submenu, separatorInstance->next);
 		std::swap(instances->submenu, separatorInstance);
 
+		std::unique_ptr<SystrayMenu> instancesInvert = std::make_unique<SystrayMenu>();
+		instancesInvert->label = "Invert selection";
+		instancesInvert->isDisabled = _selectedInstances.empty();
+		instancesInvert->context = this;
+		instancesInvert->callback = [](SystrayMenu* m) {
+			SystrayHandler* sh = qobject_cast<SystrayHandler*>(m->context);
+			if (sh != nullptr)
+				QUEUE_CALL_0(sh, invertInstances);
+		};
+
+		std::swap(instances->submenu, instancesInvert->next);
+		std::swap(instances->submenu, instancesInvert);
+
 		std::unique_ptr<SystrayMenu> instancesAll = std::make_unique<SystrayMenu>();
 		instancesAll->label = "All";
-		instancesAll->isChecked = (_selectedInstance == -1);
+		instancesAll->isChecked = _selectedInstances.empty();
 		instancesAll->context = this;
 		instancesAll->callback = [](SystrayMenu* m) {
 			SystrayHandler* sh = qobject_cast<SystrayHandler*>(m->context);
-			sh->_selectedInstance = -1;
 			if (sh != nullptr)
-				QUEUE_CALL_0(sh, selectInstance);
+				QUEUE_CALL_0(sh, selectAllInstances);
 		};
 
 		std::swap(instances->submenu, instancesAll->next);
@@ -549,8 +558,57 @@ void SystrayHandler::reopenMenu()
 	#endif
 }
 
-void SystrayHandler::selectInstance()
+std::set<int> SystrayHandler::getRunningInstances()
 {
+	std::set<int> ret;
+	std::shared_ptr<HyperHdrManager> instanceManager = _instanceManager.lock();
+	if (instanceManager != nullptr)
+	{
+		// pairs: index, name
+		std::vector<QString> instancesList;
+		SAFE_CALL_0_RET(instanceManager.get(), getInstances, std::vector<QString>, instancesList);
+		for (size_t i = 0; i + 1 < instancesList.size(); i += 2)
+			ret.insert(instancesList[i].toInt());
+	}
+	return ret;
+}
+
+// The instances to send a command to; for the manager -1 means all of them
+std::set<int> SystrayHandler::getTargetInstances() const
+{
+	return _selectedInstances.empty() ? std::set<int>{ -1 } : _selectedInstances;
+}
+
+void SystrayHandler::selectAllInstances()
+{
+	_selectedInstances.clear();
+	createSystray();
+	reopenMenu();
+}
+
+void SystrayHandler::toggleInstance(int instance)
+{
+	if (_selectedInstances.erase(instance) == 0)
+		_selectedInstances.insert(instance);
+
+	// every instance checked is the same as "All"
+	if (_selectedInstances == getRunningInstances())
+		_selectedInstances.clear();
+
+	createSystray();
+	reopenMenu();
+}
+
+void SystrayHandler::invertInstances()
+{
+	if (!_selectedInstances.empty())
+	{
+		std::set<int> inverted = getRunningInstances();
+		for (int instance : _selectedInstances)
+			inverted.erase(instance);
+		_selectedInstances = inverted;
+	}
+
 	createSystray();
 	reopenMenu();
 }
@@ -559,7 +617,8 @@ void SystrayHandler::setColor(ColorRgb color)
 {
 	std::shared_ptr<HyperHdrManager> instanceManager = _instanceManager.lock();
 	if (instanceManager)
-		QUEUE_CALL_4(instanceManager.get(), setInstanceColor, int, _selectedInstance, int, 1, ColorRgb, color, int, 0);
+		for (int instance : getTargetInstances())
+			QUEUE_CALL_4(instanceManager.get(), setInstanceColor, int, instance, int, 1, ColorRgb, color, int, 0);
 	reopenMenu();
 }
 
@@ -628,7 +687,8 @@ void SystrayHandler::setEffect(QString effect)
 {
 	std::shared_ptr<HyperHdrManager> instanceManager = _instanceManager.lock();
 	if (instanceManager)
-		QUEUE_CALL_3(instanceManager.get(), setInstanceEffect, int, _selectedInstance, QString, effect, int, 1);
+		for (int instance : getTargetInstances())
+			QUEUE_CALL_3(instanceManager.get(), setInstanceEffect, int, instance, QString, effect, int, 1);
 	reopenMenu();
 }
 
@@ -636,14 +696,15 @@ void SystrayHandler::clearEfxColor()
 {
 	std::shared_ptr<HyperHdrManager> instanceManager = _instanceManager.lock();
 	if (instanceManager)
-		QUEUE_CALL_2(instanceManager.get(), clearInstancePriority, int, _selectedInstance, int, 1);
+		for (int instance : getTargetInstances())
+			QUEUE_CALL_2(instanceManager.get(), clearInstancePriority, int, instance, int, 1);
 	reopenMenu();
 }
 
 void SystrayHandler::signalInstanceStateChangedHandler(InstanceState state, quint8 instance, const QString& /*name*/)
 {
-	if (instance == _selectedInstance && state == InstanceState::STOP)
-		_selectedInstance = -1;
+	if (state == InstanceState::STOP)
+		_selectedInstances.erase(instance);
 
 	createSystray();
 }
