@@ -1,3 +1,19 @@
+# HyperHDR (aarp version)
+
+> [!NOTE]
+> **This is my personal build of HyperHDR, with all my opened PRs.**
+>
+> It follows [awawa-dev/HyperHDR](https://github.com/awawa-dev/HyperHDR) and adds the changes from my pull requests that aren't merged yet. The status badges update automatically.
+>
+> | PR | Change | Status |
+> | --- | --- | --- |
+> | [#1660](https://github.com/awawa-dev/HyperHDR/pull/1660) | Philips Hue: also drive lights outside the entertainment area | ![status](https://img.shields.io/github/pulls/detail/state/awawa-dev/HyperHDR/1660?label=) |
+> | [#1659](https://github.com/awawa-dev/HyperHDR/pull/1659) | Philips Hue wizard: lamp names and positions from the entertainment area | ![status](https://img.shields.io/github/pulls/detail/state/awawa-dev/HyperHDR/1659?label=) |
+> | [#1658](https://github.com/awawa-dev/HyperHDR/pull/1658) | New music effects: color cycle pulse (all lamps or each lamp) and Prismatik spectrum | ![status](https://img.shields.io/github/pulls/detail/state/awawa-dev/HyperHDR/1658?label=) |
+> | [#1657](https://github.com/awawa-dev/HyperHDR/pull/1657) | Windows: capture sound through WASAPI, add speaker (loopback) devices | ![status](https://img.shields.io/github/pulls/detail/state/awawa-dev/HyperHDR/1657?label=) |
+>
+> [All my PRs](https://github.com/awawa-dev/HyperHDR/pulls?q=author%3AAARP41298)
+
 ![C++20](https://img.shields.io/badge/Language-C%2B%2B20-blue) ![CMake](https://img.shields.io/badge/Build%20System-CMake-orange) ![MIT](https://img.shields.io/badge/License-MIT-brightgreen) ![Objective‑C++](https://img.shields.io/badge/Language-Objective‑C%2B%2B-lightblue) ![JavaScript](https://img.shields.io/badge/Language-JavaScript-teal) ![HTML](https://img.shields.io/badge/Language-HTML-orange) ![Linear Algebra](https://img.shields.io/badge/Linear%20Algebra-Vector%20Computations-maroon) ![JSON API](https://img.shields.io/badge/JSON%20API-supported-blue) ![Bootstrap 5](https://img.shields.io/badge/UI‑Framework-Bootstrap%205-purple) ![DirectX](https://img.shields.io/badge/DirectX-supported-lightblue) ![Wayland‑PipeWire](https://img.shields.io/badge/Wayland‑PipeWire-supported-teal) ![Sound Reactive](https://img.shields.io/badge/Sound-Reactive-brightgreen) ![MQTT](https://img.shields.io/badge/MQTT-supported-orange) ![mDNS‑Zeroconf](https://img.shields.io/badge/mDNS‑Zeroconf-supported-lightblue) ![USB Grabbers](https://img.shields.io/badge/USB%20Grabbers-enabled-blueviolet) ![Raspberry Pi ARM](https://img.shields.io/badge/Raspberry%20Pi‑ARM-64bit-brightgreen) ![x64](https://img.shields.io/badge/Architecture-x64-blue) ![ARM](https://img.shields.io/badge/Architecture-ARM-orange) ![WLED](https://img.shields.io/badge/WLED-supported-brightgreen) ![Home Assistant](https://img.shields.io/badge/Home%20Assistant-supported-orange) ![Adalight](https://img.shields.io/badge/Adalight-supported-purple)
 
 ## About
