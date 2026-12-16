@@ -44,6 +44,7 @@ namespace
 	static HWND window = nullptr;
 	static HMENU menu = nullptr;
 	static POINT menuPosition{};
+	static int lastSubmenu = -1;
 	static UINT WM_TASKBAR_RESTARTED = 0;
 	std::list<HICON> icons;
 	std::list<HBITMAP> bitmaps;
@@ -61,19 +62,53 @@ void SystrayAssignQueueHandler(std::function<void(WPARAM wparam)> _queueHandler)
 	queueHandler = _queueHandler;
 }
 
-// Opens the menu again where it was last opened. Posted, so the caller can finish first.
+// Opens the menu again where it was last opened, with the same submenu. Posted, so the caller can finish first.
 void SystrayReopenMenu()
 {
 	if (window != nullptr)
 		PostMessage(window, WM_TRAY_REOPEN_MESSAGE, 0, 0);
 }
 
-static void _show_menu(HWND hwnd)
+// Position in the main menu of the submenu that holds the command, or -1
+static int _find_submenu(UINT cmd)
+{
+	for (int i = 0; cmd != 0 && i < GetMenuItemCount(menu); i++)
+	{
+		HMENU submenu = GetSubMenu(menu, i);
+		if (submenu != nullptr && GetMenuState(submenu, cmd, MF_BYCOMMAND) != static_cast<UINT>(-1))
+			return i;
+	}
+	return -1;
+}
+
+// There is no API to show a menu with a submenu already open, so queue the arrow keys that open it:
+// the menu reads them as soon as it is shown.
+static void _queue_open_submenu(HWND hwnd, int position)
+{
+	if (GetSubMenu(menu, position) == nullptr)
+		return;
+
+	for (int i = 0; i <= position; i++)
+	{
+		// the arrow keys skip the separators
+		if (!(GetMenuState(menu, i, MF_BYPOSITION) & MF_SEPARATOR) || GetSubMenu(menu, i) != nullptr)
+			PostMessage(hwnd, WM_KEYDOWN, VK_DOWN, 0);
+	}
+	PostMessage(hwnd, WM_KEYDOWN, VK_RIGHT, 0);
+}
+
+static void _show_menu(HWND hwnd, bool reopen)
 {
 	SetForegroundWindow(hwnd);
+
+	if (reopen && lastSubmenu >= 0)
+		_queue_open_submenu(hwnd, lastSubmenu);
+
 	BOOL cmd = TrackPopupMenu(menu, TPM_LEFTALIGN | TPM_RIGHTBUTTON |
-									 TPM_RETURNCMD | TPM_NONOTIFY,
+									 TPM_RETURNCMD | TPM_NONOTIFY | (reopen ? TPM_NOANIMATION : 0),
 								menuPosition.x, menuPosition.y, 0, hwnd, NULL);
+
+	lastSubmenu = _find_submenu(static_cast<UINT>(cmd));
 	SendMessage(hwnd, WM_COMMAND, static_cast<WORD>(cmd), 0);
 }
 
@@ -109,13 +144,13 @@ static LRESULT CALLBACK _tray_wnd_proc(HWND hwnd, UINT msg, WPARAM wparam,
 			if (lparam == WM_LBUTTONUP || lparam == WM_RBUTTONUP)
 			{
 				GetCursorPos(&menuPosition);
-				_show_menu(hwnd);
+				_show_menu(hwnd, false);
 				return 0;
 			}
 			break;
 
 		case WM_TRAY_REOPEN_MESSAGE:
-			_show_menu(hwnd);
+			_show_menu(hwnd, true);
 			return 0;
 
 		case WM_COMMAND:
