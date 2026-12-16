@@ -33,6 +33,7 @@
 #include <list>
 
 #define WM_TRAY_CALLBACK_MESSAGE (WM_USER + 1)
+#define WM_TRAY_REOPEN_MESSAGE (WM_USER + 2)
 #define WC_TRAY_CLASS_NAME "TRAY"
 #define ID_TRAY_FIRST 1000
 
@@ -42,6 +43,7 @@ namespace
 	static NOTIFYICONDATA systrayIcon{};
 	static HWND window = nullptr;
 	static HMENU menu = nullptr;
+	static POINT menuPosition{};
 	static UINT WM_TASKBAR_RESTARTED = 0;
 	std::list<HICON> icons;
 	std::list<HBITMAP> bitmaps;
@@ -57,6 +59,22 @@ HWND SystrayGetWindow()
 void SystrayAssignQueueHandler(std::function<void(WPARAM wparam)> _queueHandler)
 {
 	queueHandler = _queueHandler;
+}
+
+// Opens the menu again where it was last opened. Posted, so the caller can finish first.
+void SystrayReopenMenu()
+{
+	if (window != nullptr)
+		PostMessage(window, WM_TRAY_REOPEN_MESSAGE, 0, 0);
+}
+
+static void _show_menu(HWND hwnd)
+{
+	SetForegroundWindow(hwnd);
+	BOOL cmd = TrackPopupMenu(menu, TPM_LEFTALIGN | TPM_RIGHTBUTTON |
+									 TPM_RETURNCMD | TPM_NONOTIFY,
+								menuPosition.x, menuPosition.y, 0, hwnd, NULL);
+	SendMessage(hwnd, WM_COMMAND, static_cast<WORD>(cmd), 0);
 }
 
 static LRESULT CALLBACK _tray_wnd_proc(HWND hwnd, UINT msg, WPARAM wparam,
@@ -90,16 +108,15 @@ static LRESULT CALLBACK _tray_wnd_proc(HWND hwnd, UINT msg, WPARAM wparam,
 		case WM_TRAY_CALLBACK_MESSAGE:
 			if (lparam == WM_LBUTTONUP || lparam == WM_RBUTTONUP)
 			{
-				POINT p;
-				GetCursorPos(&p);
-				SetForegroundWindow(hwnd);
-				BOOL cmd = TrackPopupMenu(menu, TPM_LEFTALIGN | TPM_RIGHTBUTTON |
-												 TPM_RETURNCMD | TPM_NONOTIFY,
-											p.x, p.y, 0, hwnd, NULL);
-				SendMessage(hwnd, WM_COMMAND, static_cast<WORD>(cmd), 0);
+				GetCursorPos(&menuPosition);
+				_show_menu(hwnd);
 				return 0;
 			}
 			break;
+
+		case WM_TRAY_REOPEN_MESSAGE:
+			_show_menu(hwnd);
+			return 0;
 
 		case WM_COMMAND:
 			if (wparam >= ID_TRAY_FIRST)

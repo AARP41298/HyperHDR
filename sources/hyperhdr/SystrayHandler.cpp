@@ -104,9 +104,14 @@ SystrayHandler::SystrayHandler(HyperHdrDaemon* hyperhdrDaemon, quint16 webPort, 
 	_haveSystray(false),
 	_webPort(webPort),
 	_rootFolder(rootFolder),
-	_selectedInstance(-1)
+	_selectedInstance(-1),
+	_keepMenuOpen(false)
 {
 	Q_INIT_RESOURCE(resources);
+
+#ifdef _WIN32
+	_keepMenuOpen = QSettings(getSystraySettingsFile(), QSettings::IniFormat).value("keepMenuOpen", false).toBool();
+#endif
 
 	std::shared_ptr<HyperHdrManager> instanceManager;
 	hyperhdrDaemon->getInstanceManager(instanceManager);
@@ -463,6 +468,16 @@ void SystrayHandler::createSystray()
 			QUEUE_CALL_0(sh, setAutorunState);
 		}
 	};
+
+	std::unique_ptr<SystrayMenu> keepOpenMenu = std::make_unique<SystrayMenu>();
+	keepOpenMenu->label = "&Keep menu open";
+	keepOpenMenu->isChecked = _keepMenuOpen;
+	keepOpenMenu->context = this;
+	keepOpenMenu->callback = [](SystrayMenu* m) {
+		SystrayHandler* sh = qobject_cast<SystrayHandler*>(m->context);
+		if (sh != nullptr)
+			QUEUE_CALL_0(sh, toggleKeepMenuOpen);
+	};
 #endif
 
 	std::swap(separator2->next, quitMenu);
@@ -473,7 +488,8 @@ void SystrayHandler::createSystray()
 #ifdef _WIN32
 	std::swap(instances->next, colorMenu);
 	std::swap(separator3->next, instances);
-	std::swap(autostartMenu->next, separator3);
+	std::swap(keepOpenMenu->next, separator3);
+	std::swap(autostartMenu->next, keepOpenMenu);
 	std::swap(separator1->next, autostartMenu);
 #else
 	std::swap(instances->next, colorMenu);
@@ -493,6 +509,11 @@ bool SystrayHandler::getCurrentAutorunState()
 	QSettings reg("HKEY_CURRENT_USER\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Run", QSettings::NativeFormat);
 	return reg.value("Hyperhdr", 0).toString() == qApp->applicationFilePath().replace('/', '\\');
 }
+
+QString SystrayHandler::getSystraySettingsFile() const
+{
+	return _rootFolder + "/systray.ini";
+}
 #endif
 
 void SystrayHandler::setAutorunState()
@@ -503,13 +524,35 @@ void SystrayHandler::setAutorunState()
 		(currentState)
 			? reg.remove("Hyperhdr")
 			: reg.setValue("Hyperhdr", qApp->applicationFilePath().replace('/', '\\'));
-		QUEUE_CALL_0(this, createSystray);
+		createSystray();
+		reopenMenu();
+	#endif
+}
+
+void SystrayHandler::toggleKeepMenuOpen()
+{
+	#ifdef _WIN32
+		_keepMenuOpen = !_keepMenuOpen;
+		QSettings(getSystraySettingsFile(), QSettings::IniFormat).setValue("keepMenuOpen", _keepMenuOpen);
+		createSystray();
+		reopenMenu();
+	#endif
+}
+
+// Windows closes the menu on every click. With "Keep menu open" it is shown again after the action;
+// call it last, once the menu has been rebuilt.
+void SystrayHandler::reopenMenu()
+{
+	#ifdef _WIN32
+		if (_keepMenuOpen && _haveSystray)
+			SystrayReopenMenu();
 	#endif
 }
 
 void SystrayHandler::selectInstance()
 {
 	createSystray();
+	reopenMenu();
 }
 
 void SystrayHandler::setColor(ColorRgb color)
@@ -517,6 +560,7 @@ void SystrayHandler::setColor(ColorRgb color)
 	std::shared_ptr<HyperHdrManager> instanceManager = _instanceManager.lock();
 	if (instanceManager)
 		QUEUE_CALL_4(instanceManager.get(), setInstanceColor, int, _selectedInstance, int, 1, ColorRgb, color, int, 0);
+	reopenMenu();
 }
 
 
@@ -585,6 +629,7 @@ void SystrayHandler::setEffect(QString effect)
 	std::shared_ptr<HyperHdrManager> instanceManager = _instanceManager.lock();
 	if (instanceManager)
 		QUEUE_CALL_3(instanceManager.get(), setInstanceEffect, int, _selectedInstance, QString, effect, int, 1);
+	reopenMenu();
 }
 
 void SystrayHandler::clearEfxColor()
@@ -592,6 +637,7 @@ void SystrayHandler::clearEfxColor()
 	std::shared_ptr<HyperHdrManager> instanceManager = _instanceManager.lock();
 	if (instanceManager)
 		QUEUE_CALL_2(instanceManager.get(), clearInstancePriority, int, _selectedInstance, int, 1);
+	reopenMenu();
 }
 
 void SystrayHandler::signalInstanceStateChangedHandler(InstanceState state, quint8 instance, const QString& /*name*/)

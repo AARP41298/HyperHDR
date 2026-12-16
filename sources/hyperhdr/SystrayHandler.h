@@ -55,6 +55,7 @@ public slots:
 	void loop();
 	void close();
 	void setAutorunState();
+	void toggleKeepMenuOpen();
 	void selectInstance();
 
 private slots:
@@ -66,12 +67,16 @@ private:
 
 	#ifdef _WIN32
 		bool getCurrentAutorunState();
+		QString getSystraySettingsFile() const;
 	#endif
+	void reopenMenu();
+
 	std::unique_ptr<SystrayMenu>	_menu;
 	bool							_haveSystray;
 	std::weak_ptr<HyperHdrManager>	_instanceManager;
 	quint16							_webPort;
 	QString							_rootFolder;
 	int								_selectedInstance;
+	bool							_keepMenuOpen;
 };
 
