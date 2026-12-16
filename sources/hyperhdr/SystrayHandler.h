@@ -29,6 +29,7 @@
 
 #ifndef PCH_ENABLED		
 	#include <memory>
+	#include <set>
 	#include <vector>
 #endif
 
@@ -56,7 +57,9 @@ public slots:
 	void close();
 	void setAutorunState();
 	void toggleKeepMenuOpen();
-	void selectInstance();
+	void selectAllInstances();
+	void toggleInstance(int instance);
+	void invertInstances();
 
 private slots:
 	void signalInstanceStateChangedHandler(hyperhdr::InstanceState state, quint8 instance, const QString& name);
@@ -70,13 +73,15 @@ private:
 		QString getSystraySettingsFile() const;
 	#endif
 	void reopenMenu();
+	std::set<int> getRunningInstances();
+	std::set<int> getTargetInstances() const;
 
 	std::unique_ptr<SystrayMenu>	_menu;
 	bool							_haveSystray;
 	std::weak_ptr<HyperHdrManager>	_instanceManager;
 	quint16							_webPort;
 	QString							_rootFolder;
-	int								_selectedInstance;
+	std::set<int>					_selectedInstances;	// empty: all instances
 	bool							_keepMenuOpen;
 };
 
