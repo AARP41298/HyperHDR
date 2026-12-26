@@ -76,7 +76,8 @@ public:
 	void updateCurrentConfig(const QJsonObject& config);
 	QJsonArray getCurrentConfig();
 
-	void applyyAllProcessingSteps(std::vector<linalg::vec<float, 3>>& linearRgbColors);
+	// keepBlack: pure black stays off, without the minimal backlight
+	void applyyAllProcessingSteps(std::vector<linalg::vec<float, 3>>& linearRgbColors, bool keepBlack = false);
 
 	void generateColorspace(
 		bool use_primaries_only,

@@ -18,7 +18,8 @@
 // Inside a light cue window (see CueReceiver) the self-detected beats are ignored: the color jumps
 // and the lamps flash at full brightness only on the cue's beats, then fade down to a dimmed
 // spectrum, so kicks hidden under other instruments still stand out. A cue beat with its own color
-// (a song that sings "yellow") shows that color instead, until the next cue beat.
+// (a song that sings "yellow") shows that color instead, until the next cue beat. In a blackout
+// window the lamps are off, whatever beats it has.
 class MusicColorWheel
 {
 public:
@@ -114,7 +115,7 @@ private:
 			flash = sinceEnd <= 0 ? 255.0 : 255.0 * std::exp(-sinceEnd / CUE_DECAY);
 		}
 
-		_level = static_cast<int>(std::min(255.0, std::max(spectrum, flash)));
+		_level = cue.blackout ? 0 : static_cast<int>(std::min(255.0, std::max(spectrum, flash)));
 	}
 
 	double wrap()

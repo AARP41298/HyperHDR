@@ -59,6 +59,14 @@ namespace
 	}
 }
 
+std::atomic<CueReceiver*> CueReceiver::_running{ nullptr };
+
+bool CueReceiver::isBlackout()
+{
+	CueReceiver* receiver = _running;
+	return receiver != nullptr && receiver->query().blackout;
+}
+
 CueReceiver& CueReceiver::instance()
 {
 	// Never destroyed: the effects may still ask while HyperHDR shuts down.
@@ -114,6 +122,7 @@ CueReceiver::CueReceiver()
 	}
 
 	_thread->start();
+	_running = this;
 }
 
 void CueReceiver::handleDatagram(const QByteArray& data, const QString& sender)
@@ -162,6 +171,7 @@ void CueReceiver::handleDatagram(const QByteArray& data, const QString& sender)
 		Window window;
 		window.start = msg["start"].toDouble();
 		window.end = msg["end"].toDouble();
+		window.blackout = msg["blackout"].toBool();
 		const QJsonArray beats = msg["beats"].toArray();
 		const QJsonArray colors = msg["colors"].toArray();
 		const QJsonArray lengths = msg["lengths"].toArray();
@@ -182,8 +192,9 @@ void CueReceiver::handleDatagram(const QByteArray& data, const QString& sender)
 			const int id = msg["id"].toInt();
 			const bool known = _windows.count(id) > 0;
 			if (!known)
-				qInfo("CueReceiver: window %d, %.2f-%.2f s, %d beats (song at %.2f s)",
-					id, window.start, window.end, static_cast<int>(window.beats.size()), msg["now"].toDouble());
+				qInfo("CueReceiver: window %d, %.2f-%.2f s, %d beats%s (song at %.2f s)",
+					id, window.start, window.end, static_cast<int>(window.beats.size()),
+					window.blackout ? ", blackout" : "", msg["now"].toDouble());
 			_windows[id] = std::move(window);
 		}
 	}
@@ -241,6 +252,7 @@ CueReceiver::State CueReceiver::query()
 			continue;
 
 		state.inWindow = true;
+		state.blackout = state.blackout || (window.blackout && _playing);
 		auto it = std::upper_bound(window.beats.begin(), window.beats.end(), state.songTime,
 			[](double time, const Beat& beat) { return time < beat.time; });
 		if (it != window.beats.begin())

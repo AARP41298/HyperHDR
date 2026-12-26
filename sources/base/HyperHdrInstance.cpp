@@ -43,6 +43,7 @@
 #include <led-drivers/LedDeviceWrapper.h>
 #include <infinite-color-engine/InfiniteSmoothing.h>
 #include <effects/EffectEngine.h>
+#include <effects/CueReceiver.h>
 #include <base/InstanceConfig.h>
 #include <base/VideoControl.h>
 #include <base/SystemControl.h>
@@ -748,7 +749,9 @@ void HyperHdrInstance::updateResult(std::vector<linalg::aliases::float3>&& _ledB
 
 	if (_ledDeviceWrapper->enabled())
 	{		
-		_infinite->incomingColors(std::move(_ledBuffer));		
+		// a blackout asked for by the light cues: the effect's black gets no minimal backlight
+		const bool keepBlack = CueReceiver::isBlackout() && getCurrentPriorityActiveComponent() == hyperhdr::COMP_EFFECT;
+		_infinite->incomingColors(std::move(_ledBuffer), keepBlack);
 	}
 }
 

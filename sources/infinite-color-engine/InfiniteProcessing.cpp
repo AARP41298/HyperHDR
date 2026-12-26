@@ -178,7 +178,7 @@ void InfiniteProcessing::handleSignalInstanceSettingsChanged(settings::type type
 	}
 }
 
-void InfiniteProcessing::applyyAllProcessingSteps(std::vector<linalg::vec<float, 3>>& linearRgbColors)
+void InfiniteProcessing::applyyAllProcessingSteps(std::vector<linalg::vec<float, 3>>& linearRgbColors, bool keepBlack)
 {
 	if (_enabled)
 	{
@@ -186,6 +186,8 @@ void InfiniteProcessing::applyyAllProcessingSteps(std::vector<linalg::vec<float,
 		for (auto it = linearRgbColors.begin(); it != linearRgbColors.end(); ++it)
 		{
 			auto& color = *it;
+			if (keepBlack && linalg::maxelem(color) <= 0.0f)
+				continue;
 			applyTemperature(color);
 			calibrateColorInColorspace(colorCalibration, color);
 			applyScaleOutput(color);

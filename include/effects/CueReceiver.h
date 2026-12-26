@@ -4,6 +4,7 @@
 #include <QMutex>
 #include <QString>
 #include <QByteArray>
+#include <atomic>
 #include <map>
 #include <vector>
 #include <chrono>
@@ -20,7 +21,8 @@ class QUdpSocket;
 // Packets are small JSON datagrams on UDP port 19446 (HYPERHDR_CUE_PORT to change it):
 //   {"v":1,"t":"window","id":7,"start":14.90,"end":16.00,"beats":[15.30,15.50,15.80],"now":14.20}
 //   (optional "colors":["#ffd400",null,...], one per beat: a colored beat shows that color;
-//    optional "lengths":[0.4,null,...] seconds at full brightness before the fade)
+//    optional "lengths":[0.4,null,...] seconds at full brightness before the fade;
+//    optional "blackout":true: no light at all in the window, not even the minimal backlight)
 //   {"v":1,"t":"sync","now":15.42,"playing":true}
 //   {"v":1,"t":"clear"}
 // "now" is the song position in seconds when the packet was sent. Windows are kept until the
@@ -38,12 +40,16 @@ public:
 		bool   hasColor = false;	// that beat has its own color:
 		uint8_t red = 0, green = 0, blue = 0;
 		double lastBeatLength = 0;	// seconds at full brightness (0 = just the flash)
+		bool   blackout = false;	// no light at all (never while paused)
 	};
 
 	// Starts the listener on first use; it then runs until HyperHDR exits.
 	static CueReceiver& instance();
 
 	State query();
+
+	// True inside a blackout window. Doesn't start the listener.
+	static bool isBlackout();
 
 	void handleDatagram(const QByteArray& data, const QString& sender = QString());
 
@@ -63,6 +69,7 @@ private:
 		double start;
 		double end;
 		std::vector<Beat> beats;	// sorted by time
+		bool blackout = false;
 	};
 
 	using Clock = std::chrono::steady_clock;
@@ -81,4 +88,6 @@ private:
 	QString _lastSender;	// for the log: who is sending cues
 
 	QThread* _thread = nullptr;
+
+	static std::atomic<CueReceiver*> _running;	// once started
 };

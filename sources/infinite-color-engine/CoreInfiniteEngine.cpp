@@ -67,10 +67,10 @@ void CoreInfiniteEngine::setCurrentSmoothingConfigParams(unsigned cfgID)
 	_smoothing->setCurrentSmoothingConfigParams(cfgID);
 }
 
-void CoreInfiniteEngine::incomingColors(std::vector<float3>&& _ledBuffer)
+void CoreInfiniteEngine::incomingColors(std::vector<float3>&& _ledBuffer, bool keepBlack)
 {
-	_processing->applyyAllProcessingSteps(_ledBuffer);
-	_smoothing->incomingColors(std::move(_ledBuffer), _processing->getMinimalBacklight());
+	_processing->applyyAllProcessingSteps(_ledBuffer, keepBlack);
+	_smoothing->incomingColors(std::move(_ledBuffer), keepBlack ? std::nullopt : _processing->getMinimalBacklight());
 }
 
 void CoreInfiniteEngine::setProcessingEnabled(bool enabled)
