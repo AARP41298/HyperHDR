@@ -95,7 +95,8 @@ bool Animation4Music_PrismatikSpectrum::hasLedData(QVector<ColorRgb>& buffer)
 
 		const double hue = _wheel.update(beatLevel(_elapsed));
 		uint8_t maxRed, maxGreen, maxBlue;
-		ColorRgb::hsv2rgb(static_cast<uint16_t>(hue), 255, 255, maxRed, maxGreen, maxBlue);
+		if (!_wheel.cueFullColor(maxRed, maxGreen, maxBlue))
+			ColorRgb::hsv2rgb(static_cast<uint16_t>(hue), 255, 255, maxRed, maxGreen, maxBlue);
 
 		const int maxBin = SOUNDCAP_SPECTRUM_BINS - 1;	// the spectrum is read at [1 + b0], so b0 stays below maxBin
 		const double ledDenom = (count > 1) ? static_cast<double>(count - 1) : 1.0;
@@ -122,6 +123,9 @@ bool Animation4Music_PrismatikSpectrum::hasLedData(QVector<ColorRgb>& buffer)
 				_peaks[i] = val;
 			if (_peaks[i] > 0 && val < _peaks[i] - 5)
 				val = static_cast<int>((val * SPEC_HEIGHT) / _peaks[i]);
+
+			// light cues: a beat lights the whole strip, a blackout turns it off
+			val = static_cast<int>(_wheel.cueLevel(static_cast<double>(val) / SPEC_HEIGHT) * SPEC_HEIGHT + 0.5);
 
 			// from black to the color of the wheel
 			_colors[i] = ColorRgb(

@@ -58,6 +58,7 @@ public:
 		}
 		_lastCueBeat = -1;
 		_hasCueColor = false;
+		_inCue = false;
 
 		const bool rising = value > _lastValue;
 		const bool aboveAverage = value >= MIN_LEVEL && value >= _average * BEAT_RATIO + BEAT_MARGIN;
@@ -90,6 +91,26 @@ public:
 		return true;
 	}
 
+	// For effects that draw their own spectrum. Inside a cue window its levels (0..1) go through
+	// cueLevel(): dimmed between the beats, raised by their flash, and 0 in a blackout.
+	double cueLevel(double spectrum) const
+	{
+		if (!_inCue)
+			return spectrum;
+		return _blackout ? 0.0 : std::max(spectrum * CUE_SPECTRUM, _flash);
+	}
+
+	// The same as cueColor(), at full brightness.
+	bool cueFullColor(uint8_t& red, uint8_t& green, uint8_t& blue) const
+	{
+		if (!_hasCueColor)
+			return false;
+		red = static_cast<uint8_t>(_cueRed);
+		green = static_cast<uint8_t>(_cueGreen);
+		blue = static_cast<uint8_t>(_cueBlue);
+		return true;
+	}
+
 private:
 	void updateCue(const CueReceiver::State& cue, std::chrono::steady_clock::time_point now)
 	{
@@ -115,6 +136,9 @@ private:
 			flash = sinceEnd <= 0 ? 255.0 : 255.0 * std::exp(-sinceEnd / CUE_DECAY);
 		}
 
+		_inCue = true;
+		_blackout = cue.blackout;
+		_flash = flash / 255.0;
 		_level = cue.blackout ? 0 : static_cast<int>(std::min(255.0, std::max(spectrum, flash)));
 	}
 
@@ -145,6 +169,9 @@ private:
 	double	_lastCueBeat = -1;
 	bool	_hasCueColor = false;
 	int		_cueRed = 0, _cueGreen = 0, _cueBlue = 0;
+	bool	_inCue = false;
+	bool	_blackout = false;
+	double	_flash = 0;				// 0..1, of the last cue beat
 	std::chrono::steady_clock::time_point _lastUpdate;
 	std::chrono::steady_clock::time_point _lastJump;
 };

@@ -15,6 +15,8 @@
 // Every LED shows its own frequency band (log-spaced, from the bass on the first LED to about
 // 11 kHz on the last one): black when the band is quiet, full color at its recent peak.
 // The color travels around the color wheel and jumps ahead on strong beats (see MusicColorWheel).
+// Inside a light cue window (see CueReceiver) the spectrum is dimmed, the cue's beats light the whole
+// strip, and a blackout turns it off.
 // Colors are set per LED, so it follows the order of the strip, not the screen layout.
 class Animation4Music_PrismatikSpectrum : public AnimationBaseMusic
 {
