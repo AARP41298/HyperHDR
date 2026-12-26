@@ -18,7 +18,9 @@
 // Inside a light cue window (see CueReceiver) the self-detected beats are ignored: the color jumps
 // and the lamps flash at full brightness only on the cue's beats, then fade down to a dimmed
 // spectrum, so kicks hidden under other instruments still stand out. A cue beat with its own color
-// (a song that sings "yellow") shows that color instead, until the next cue beat. In a blackout
+// (a song that sings "yellow") shows that color instead, until the next cue beat. The spectrum
+// fades to and from its dimmed level just outside the window, as a jump would look like a beat, and
+// the last flash fades out past its end. In a blackout
 // window the lamps are off, whatever beats it has.
 class MusicColorWheel
 {
@@ -52,13 +54,12 @@ public:
 		const CueReceiver::State cue = CueReceiver::instance().query();
 		if (cue.inWindow)
 		{
-			updateCue(cue, now);
+			updateCue(cue, now, elapsed);
 			_lastValue = value;
 			return wrap();
 		}
 		_lastCueBeat = -1;
-		_hasCueColor = false;
-		_inCue = false;
+		leaveCue(cue.distance, elapsed);
 
 		const bool rising = value > _lastValue;
 		const bool aboveAverage = value >= MIN_LEVEL && value >= _average * BEAT_RATIO + BEAT_MARGIN;
@@ -70,6 +71,7 @@ public:
 			_lastJump = now;
 		}
 		_lastValue = value;
+		_level = static_cast<int>(255.0 * cueLevel(_level / 255.0) + 0.5);
 
 		return wrap();
 	}
@@ -91,13 +93,11 @@ public:
 		return true;
 	}
 
-	// For effects that draw their own spectrum. Inside a cue window its levels (0..1) go through
-	// cueLevel(): dimmed between the beats, raised by their flash, and 0 in a blackout.
+	// For effects that draw their own spectrum: its levels (0..1) go through cueLevel(). In and near
+	// a cue window they are dimmed between the beats, raised by their flash, and 0 in a blackout.
 	double cueLevel(double spectrum) const
 	{
-		if (!_inCue)
-			return spectrum;
-		return _blackout ? 0.0 : std::max(spectrum * CUE_SPECTRUM, _flash);
+		return _blackout ? 0.0 : std::max(spectrum * _dim, _flash);
 	}
 
 	// The same as cueColor(), at full brightness.
@@ -112,7 +112,25 @@ public:
 	}
 
 private:
-	void updateCue(const CueReceiver::State& cue, std::chrono::steady_clock::time_point now)
+	// Outside the windows: back to the plain spectrum, the closer to a window the dimmer
+	void leaveCue(double distance, double elapsed)
+	{
+		_blackout = false;
+		_dim = CUE_SPECTRUM + (1.0 - CUE_SPECTRUM) * std::min(1.0, distance / CUE_FADE);
+		fadeFlash(elapsed);
+	}
+
+	// The last flash of a window that has ended. It keeps its color, if it has one, while it can be seen.
+	void fadeFlash(double elapsed)
+	{
+		_flash *= std::exp(-elapsed / CUE_DECAY);
+		if (_flash < 0.01)
+			_flash = 0;
+		if (_flash <= _level / 255.0 * _dim)
+			_hasCueColor = false;
+	}
+
+	void updateCue(const CueReceiver::State& cue, std::chrono::steady_clock::time_point now, double elapsed)
 	{
 		if (cue.lastBeat >= 0 && cue.lastBeat != _lastCueBeat)
 		{
@@ -126,20 +144,25 @@ private:
 			_cueBlue = cue.blue;
 		}
 
+		_dim = CUE_SPECTRUM;
+		_blackout = cue.blackout;
+
 		// flash on the cue beat (held at full brightness for the beat's length, if it has one),
 		// fading down to a dimmed spectrum between beats
-		const double spectrum = _level * CUE_SPECTRUM;
-		double flash = 0;
-		if (cue.lastBeat >= 0)
+		if (cue.blackout)
+		{
+			_flash = 0;
+			_hasCueColor = false;
+		}
+		else if (cue.lastBeat < 0)
+			fadeFlash(elapsed);
+		else
 		{
 			const double sinceEnd = cue.songTime - (cue.lastBeat + cue.lastBeatLength);
-			flash = sinceEnd <= 0 ? 255.0 : 255.0 * std::exp(-sinceEnd / CUE_DECAY);
+			_flash = sinceEnd <= 0 ? 1.0 : std::exp(-sinceEnd / CUE_DECAY);
 		}
 
-		_inCue = true;
-		_blackout = cue.blackout;
-		_flash = flash / 255.0;
-		_level = cue.blackout ? 0 : static_cast<int>(std::min(255.0, std::max(spectrum, flash)));
+		_level = static_cast<int>(255.0 * cueLevel(_level / 255.0) + 0.5);
 	}
 
 	double wrap()
@@ -160,6 +183,7 @@ private:
 	static constexpr std::chrono::milliseconds MAX_WITHOUT_JUMP{ 2000 };
 	static constexpr double CUE_DECAY = 0.12;		// seconds for a cue flash to fade to about a third
 	static constexpr double CUE_SPECTRUM = 0.3;		// spectrum level kept between cue beats
+	static constexpr double CUE_FADE = 0.3;			// seconds to dim before a window, and to come back after it
 
 	bool	_started = false;
 	double	_hue = 0;
@@ -169,8 +193,8 @@ private:
 	double	_lastCueBeat = -1;
 	bool	_hasCueColor = false;
 	int		_cueRed = 0, _cueGreen = 0, _cueBlue = 0;
-	bool	_inCue = false;
 	bool	_blackout = false;
+	double	_dim = 1.0;				// level of the spectrum
 	double	_flash = 0;				// 0..1, of the last cue beat
 	std::chrono::steady_clock::time_point _lastUpdate;
 	std::chrono::steady_clock::time_point _lastJump;

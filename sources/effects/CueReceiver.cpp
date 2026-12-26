@@ -248,6 +248,9 @@ CueReceiver::State CueReceiver::query()
 
 	for (const auto& [id, window] : _windows)
 	{
+		if (!window.blackout)
+			state.distance = std::min(state.distance, std::max({ window.start - state.songTime, state.songTime - window.end, 0.0 }));
+
 		if (state.songTime < window.start || state.songTime >= window.end)
 			continue;
 

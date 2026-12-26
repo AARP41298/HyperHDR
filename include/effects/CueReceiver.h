@@ -40,6 +40,7 @@ public:
 		bool   hasColor = false;	// that beat has its own color:
 		uint8_t red = 0, green = 0, blue = 0;
 		double lastBeatLength = 0;	// seconds at full brightness (0 = just the flash)
+		double distance = 1e9;		// seconds to the nearest window, before or after it (0 inside). Blackouts don't count
 		bool   blackout = false;	// no light at all (never while paused)
 	};
 
