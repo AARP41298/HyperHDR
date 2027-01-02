@@ -30,6 +30,7 @@ public slots:
 	int runEffect(const QString& effectName, int priority, int timeout = -1, const QString& origin = "System");
 	void channelCleared(int priority);
 	void allChannelsCleared();
+	void ledLayoutChanged();
 	std::list<EffectDefinition> getEffects() const;
 	std::list<ActiveEffectDefinition> getActiveEffects() const;
 	void visiblePriorityChanged(quint8 priority);

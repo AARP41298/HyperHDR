@@ -4,6 +4,7 @@
 	#include <algorithm>
 	#include <chrono>
 	#include <cmath>
+	#include <cstdint>
 #endif
 
 #include <effects/CueReceiver.h>
@@ -67,7 +68,7 @@ public:
 
 		if ((rising && aboveAverage && sinceJump >= BEAT_COOLDOWN) || (value >= MIN_LEVEL && sinceJump >= MAX_WITHOUT_JUMP))
 		{
-			_hue += BEAT_JUMP;
+			jump();
 			_lastJump = now;
 		}
 		_lastValue = value;
@@ -80,6 +81,12 @@ public:
 	int level() const
 	{
 		return _level;
+	}
+
+	// Number of color jumps so far, for effects that move something else on the same beats.
+	uint32_t jumps() const
+	{
+		return _jumps;
 	}
 
 	// True while a colored cue beat is showing: its color at the current brightness.
@@ -112,6 +119,12 @@ public:
 	}
 
 private:
+	void jump()
+	{
+		_hue += BEAT_JUMP;
+		_jumps++;
+	}
+
 	// Outside the windows: back to the plain spectrum, the closer to a window the dimmer
 	void leaveCue(double distance, double elapsed)
 	{
@@ -135,7 +148,7 @@ private:
 		if (cue.lastBeat >= 0 && cue.lastBeat != _lastCueBeat)
 		{
 			if (!cue.hasColor)
-				_hue += BEAT_JUMP;
+				jump();
 			_lastJump = now;
 			_lastCueBeat = cue.lastBeat;
 			_hasCueColor = cue.hasColor;
@@ -187,6 +200,7 @@ private:
 
 	bool	_started = false;
 	double	_hue = 0;
+	uint32_t _jumps = 0;
 	double	_average = 0;
 	int		_lastValue = 0;
 	int		_level = 0;

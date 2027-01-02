@@ -63,6 +63,8 @@ Effect::Effect(HyperHdrInstance* hyperhdr, int visiblePriority, int priority, in
 	_timer.setTimerType(Qt::PreciseTimer);
 	connect(&_timer, &QTimer::timeout, this, &Effect::run);
 
+	_effect->setLedLayout(hyperhdr->getLeds());
+
 	_isSoundEffect = _effect->isSoundEffect();
 
 	if (_isSoundEffect)
@@ -213,6 +215,11 @@ void Effect::visiblePriorityChanged(quint8 priority)
 void Effect::setLedCount(int newCount)
 {
 	_ledCount = newCount;
+}
+
+void Effect::setLedLayout(const std::vector<LedString::Led>& leds)
+{
+	_effect->setLedLayout(leds);
 }
 
 int Effect::getPriority() const {

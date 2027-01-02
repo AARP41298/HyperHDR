@@ -222,6 +222,8 @@ void HyperHdrInstance::handleSettingsUpdate(settings::type type, const QJsonDocu
 		_ledString = LedString::createLedString(leds, LedString::createColorOrder(getSetting(settings::type::DEVICE).object()));
 		_imageProcessor->setLedString(_ledString);
 		_ledGridSize = LedString::getLedLayoutGridSize(leds);
+		if (_effectEngine != nullptr)
+			_effectEngine->ledLayoutChanged();
 
 		QVector<ColorRgb> color(_ledString.leds().size(), ColorRgb{ 0,0,0 });
 		_currentLedColors = color;
@@ -383,6 +385,11 @@ unsigned HyperHdrInstance::addEffectConfig(unsigned id, int settlingTime_ms, dou
 int HyperHdrInstance::getLedCount() const
 {
 	return static_cast<int>(_ledString.leds().size());
+}
+
+const std::vector<LedString::Led>& HyperHdrInstance::getLeds() const
+{
+	return _ledString.leds();
 }
 
 bool HyperHdrInstance::getReadOnlyMode() const

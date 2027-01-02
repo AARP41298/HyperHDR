@@ -3,11 +3,13 @@
 #ifndef PCH_ENABLED
 	#include <QVector>
 	#include <cmath>
+	#include <vector>
 #endif
 
 #include <hyperimage/HyperImage.h>
 
 #include <image/Image.h>
+#include <base/LedString.h>
 #include <effects/EffectDefinition.h>
 #include <effects/EffectManufactory.h>
 
@@ -25,6 +27,8 @@ public:
 	virtual bool Play(HyperImage& painter) = 0;
 	virtual void Init(HyperImage& hyperImage, int hyperLatchTime) = 0;
 	virtual bool hasLedData(QVector<ColorRgb>& buffer);
+	// the LED layout: before the effect starts, and again when the user changes it
+	virtual void setLedLayout(const std::vector<LedString::Led>& leds);
 	bool		 isStop();
 	void		 SetSleepTime(int sleepTime);
 	int			 GetSleepTime();

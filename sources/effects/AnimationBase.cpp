@@ -75,6 +75,10 @@ int AnimationBase::clamp(int v, int lo, int hi)
 	return v;
 }
 
+void AnimationBase::setLedLayout(const std::vector<LedString::Led>& /*leds*/)
+{
+}
+
 bool AnimationBase::hasLedData(QVector<ColorRgb>& /*buffer*/)
 {
 	return false;

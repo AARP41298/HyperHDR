@@ -45,6 +45,7 @@ public:
 	int  getPriority() const;
 	void requestInterruption();
 	void setLedCount(int newCount);
+	void setLedLayout(const std::vector<LedString::Led>& leds);	// in the thread of the effect
 
 	QString getName()     const;
 	int getTimeout()      const;

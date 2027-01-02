@@ -130,6 +130,15 @@ void EffectEngine::visiblePriorityChanged(quint8 priority)
 	}
 }
 
+void EffectEngine::ledLayoutChanged()
+{
+	for (auto&& effect : _activeEffects)
+	{
+		Effect* target = effect.get();
+		QMetaObject::invokeMethod(target, [target, leds = _hyperInstance->getLeds()]() { target->setLedLayout(leds); }, Qt::QueuedConnection);
+	}
+}
+
 std::list<EffectDefinition> EffectEngine::getEffects() const
 {
 	return _availableEffects;
